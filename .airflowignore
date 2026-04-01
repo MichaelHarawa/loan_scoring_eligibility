@@ -1,0 +1,4 @@
+loan_scoring_engine/.*
+loan_scoring_engine/__pycache__/.*
+loan_scoring_frontend/.*
+loan_scoring_frontend/__pycache__/.*

@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="dashboard-shell">
+  {% if error_message %}
+  <div class="panel panel-error">
+    <h3>Database Connectivity Issue</h3>
+    <p>{{ error_message }}</p>
+    <p>Confirm the <code>local_postgres_etl</code> Airflow connection or set fallback DB environment variables.</p>
+  </div>
+  {% endif %}
+
+  {% if dashboard.active_run_id %}
+  <div class="panel controls-panel">
+    <form method="get" class="run-selector-form">
+      <label for="run_id">Pipeline Run</label>
+      <select id="run_id" name="run_id">
+        {% for run in dashboard.run_choices %}
+        <option value="{{ run.run_id }}" {% if run.run_id == dashboard.active_run_id %}selected{% endif %}>
+          {{ run.run_id }} ({{ run.customer_count }} customers)
+        </option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-primary">Load Run</button>
+    </form>
+
+    <div class="filters-row">
+      <input id="customerSearch" type="text" placeholder="Search customer ID..." />
+      <select id="decisionFilter">
+        <option value="ALL">All Decisions</option>
+        <option value="APPROVE">Eligible</option>
+        <option value="CONDITIONAL_APPROVAL">Conditionally Eligible</option>
+        <option value="DECLINE">Not Eligible</option>
+      </select>
+    </div>
+
+    <div class="controls-actions">
+      <a class="btn btn-secondary" href="{{ url_for('ui.download_decisions_excel', run_id=dashboard.active_run_id) }}">
+        Download Excel
+      </a>
+    </div>
+  </div>
+
+  <div class="summary-grid">
+    <article class="metric-card">
+      <p class="metric-label">Total Customers</p>
+      <p class="metric-value">{{ dashboard.summary.total_customers }}</p>
+    </article>
+    <article class="metric-card metric-card-positive">
+      <p class="metric-label">Eligible</p>
+      <p class="metric-value">{{ dashboard.summary.approved }}</p>
+    </article>
+    <article class="metric-card metric-card-warning">
+      <p class="metric-label">Conditional</p>
+      <p class="metric-value">{{ dashboard.summary.conditional }}</p>
+    </article>
+    <article class="metric-card metric-card-danger">
+      <p class="metric-label">Declined</p>
+      <p class="metric-value">{{ dashboard.summary.declined }}</p>
+    </article>
+    <article class="metric-card">
+      <p class="metric-label">Average Score</p>
+      <p class="metric-value">{{ dashboard.summary.average_score }}</p>
+    </article>
+    <article class="metric-card">
+      <p class="metric-label">Average Loan Offer</p>
+      <p class="metric-value">MWK {{ "{:,.2f}".format(dashboard.summary.average_approved_amount) }}</p>
+    </article>
+  </div>
+
+  <div class="panel-grid two-up">
+    <section class="panel">
+      <h3>Decision Mix Visual</h3>
+      <div class="visual-list">
+        {% for item in dashboard.decision_visuals %}
+        <div class="visual-row">
+          <div class="visual-head">
+            <span>{{ item.label }}</span>
+            <span>{{ item.count }} ({{ item.pct }}%)</span>
+          </div>
+          <div class="visual-track">
+            <div
+              class="visual-fill visual-{{ item.key|lower|replace('_', '-') }}"
+              style="width: {{ item.pct }}%;"
+            ></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3>Risk Distribution Visual</h3>
+      <div class="visual-list">
+        {% for item in dashboard.risk_visuals %}
+        <div class="visual-row">
+          <div class="visual-head">
+            <span>{{ item.label }}</span>
+            <span>{{ item.count }} ({{ item.pct }}%)</span>
+          </div>
+          <div class="visual-track">
+            <div
+              class="visual-fill visual-{{ item.key|lower|replace('_', '-') }}"
+              style="width: {{ item.pct }}%;"
+            ></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <div class="panel-grid two-up">
+    <section class="panel">
+      <h3>Decision Insights</h3>
+      <ul class="insights-list">
+        {% for insight in dashboard.insights %}
+        <li>{{ insight }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h3>Run Health</h3>
+      <div class="chip-row">
+        <span class="chip">Low Risk: {{ dashboard.summary.low_risk }}</span>
+        <span class="chip">Medium Risk: {{ dashboard.summary.medium_risk }}</span>
+        <span class="chip">High Risk: {{ dashboard.summary.high_risk }}</span>
+      </div>
+      {% if dashboard.metrics %}
+      <p class="meta-line">Valid: {{ dashboard.metrics.valid_customers }} | Invalid: {{ dashboard.metrics.invalid_customers }}</p>
+      <p class="meta-line">Started: {{ dashboard.metrics.started_at }} | Completed: {{ dashboard.metrics.completed_at }}</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="panel-grid two-up">
+    <section class="panel">
+      <h3>Product Performance</h3>
+      <table class="compact-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Total</th>
+            <th>Approval Rate</th>
+            <th>Avg Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in dashboard.product_performance %}
+          <tr>
+            <td>{{ row.product_type }}</td>
+            <td>{{ row.total }}</td>
+            <td>{{ row.approval_rate }}%</td>
+            <td>{{ row.average_score }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="4">No product data available for this run.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h3>Top Decline Drivers</h3>
+      <table class="compact-table">
+        <thead>
+          <tr>
+            <th>Factor</th>
+            <th>Frequency</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for driver in dashboard.top_decline_drivers %}
+          <tr>
+            <td>{{ driver.factor }}</td>
+            <td>{{ driver.count }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="2">No decline-driver data available.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <h4 class="subsection-title">Source Ingestion Summary</h4>
+      <div class="chip-row">
+        {% for source in dashboard.source_summary %}
+        <span class="chip chip-muted">{{ source.source_system }}: {{ source.total }}</span>
+        {% else %}
+        <span class="chip chip-muted">No source summary</span>
+        {% endfor %}
+      </div>
+
+      <h4 class="subsection-title">Event Queue Status</h4>
+      <div class="chip-row">
+        {% for queue in dashboard.queue_summary %}
+        <span class="chip chip-muted">{{ queue.decision_status }}: {{ queue.total }}</span>
+        {% else %}
+        <span class="chip chip-muted">No queue events</span>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h3>Eligible Customers</h3>
+    <table class="decision-table paginated-table" data-table-id="eligible-table" data-decision-group="APPROVE">
+      <thead>
+        <tr>
+          <th>Customer</th>
+          <th>Product</th>
+          <th>Score</th>
+          <th>Risk</th>
+          <th>Approved Amount</th>
+          <th>Tenure</th>
+          <th>Monthly Repayment</th>
+          <th>Reasons</th>
+          <th>Recommended Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in dashboard.approved_customers %}
+        <tr data-customer-id="{{ c.customer_id }}" data-decision="{{ c.decision }}">
+          <td>{{ c.customer_id }}</td>
+          <td>{{ c.product_type }}</td>
+          <td>{{ c.overall_score }}</td>
+          <td>{{ c.risk_class }}</td>
+          <td>MWK {{ "{:,.2f}".format(c.approved_amount) }}</td>
+          <td>{{ c.recommended_tenure_months }} months</td>
+          <td>MWK {{ "{:,.2f}".format(c.estimated_monthly_repayment) }}</td>
+          <td>
+            <div class="reason-text">{{ c.decision_reason }}</div>
+            <div class="factor-list">
+              {% for f in c.top_positive[:2] %}
+              <span class="factor-chip factor-positive">{{ f.label }} ({{ f.score }})</span>
+              {% endfor %}
+            </div>
+          </td>
+          <td>{{ c.action_hint }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9">No approved customers in this run.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="table-pagination" data-table-id="eligible-table"></div>
+  </section>
+
+  <section class="panel">
+    <h3>Conditionally Eligible Customers</h3>
+    <table
+      class="decision-table paginated-table"
+      data-table-id="conditional-table"
+      data-decision-group="CONDITIONAL_APPROVAL"
+    >
+      <thead>
+        <tr>
+          <th>Customer</th>
+          <th>Product</th>
+          <th>Score</th>
+          <th>Risk</th>
+          <th>Provisional Amount</th>
+          <th>Max Affordable</th>
+          <th>Decision Reason</th>
+          <th>Risk Factors</th>
+          <th>Recommended Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in dashboard.conditional_customers %}
+        <tr data-customer-id="{{ c.customer_id }}" data-decision="{{ c.decision }}">
+          <td>{{ c.customer_id }}</td>
+          <td>{{ c.product_type }}</td>
+          <td>{{ c.overall_score }}</td>
+          <td>{{ c.risk_class }}</td>
+          <td>MWK {{ "{:,.2f}".format(c.approved_amount) }}</td>
+          <td>MWK {{ "{:,.2f}".format(c.max_affordable_amount) }}</td>
+          <td>{{ c.decision_reason }}</td>
+          <td>
+            <div class="factor-list">
+              {% for f in c.top_negative[:3] %}
+              <span class="factor-chip factor-negative">{{ f.label }} ({{ f.score }})</span>
+              {% endfor %}
+            </div>
+          </td>
+          <td>{{ c.action_hint }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9">No conditional approvals in this run.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="table-pagination" data-table-id="conditional-table"></div>
+  </section>
+
+  <section class="panel">
+    <h3>Declined Customers</h3>
+    <table class="decision-table paginated-table" data-table-id="declined-table" data-decision-group="DECLINE">
+      <thead>
+        <tr>
+          <th>Customer</th>
+          <th>Product</th>
+          <th>Score</th>
+          <th>Risk</th>
+          <th>Decline Reason</th>
+          <th>Weak Signals</th>
+          <th>Recommended Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in dashboard.declined_customers %}
+        <tr data-customer-id="{{ c.customer_id }}" data-decision="{{ c.decision }}">
+          <td>{{ c.customer_id }}</td>
+          <td>{{ c.product_type }}</td>
+          <td>{{ c.overall_score }}</td>
+          <td>{{ c.risk_class }}</td>
+          <td>{{ c.decline_reason }}</td>
+          <td>
+            <div class="factor-list">
+              {% for f in c.top_negative[:3] %}
+              <span class="factor-chip factor-negative">{{ f.label }} ({{ f.score }})</span>
+              {% endfor %}
+            </div>
+          </td>
+          <td>{{ c.action_hint }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7">No declined customers in this run.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="table-pagination" data-table-id="declined-table"></div>
+  </section>
+
+  {% else %}
+  <div class="panel">
+    <h3>No Run Data Available</h3>
+    <p>Run the Airflow DAG <code>loan_scoring_pipeline</code> and refresh this dashboard.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

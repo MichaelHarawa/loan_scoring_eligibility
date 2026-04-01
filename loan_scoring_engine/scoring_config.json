@@ -1,0 +1,25 @@
+{
+  "behavior_weights": {
+    "income_stability": 0.25,
+    "transaction_behavior": 0.2,
+    "repayment_history": 0.25,
+    "account_activity": 0.15,
+    "digital_footprint": 0.1,
+    "other_factors": 0.05
+  },
+  "decision_thresholds": {
+    "approve": 80.0,
+    "conditional": 60.0
+  },
+  "interest_rates": {
+    "LOW_RISK": 0.15,
+    "MEDIUM_RISK": 0.22,
+    "HIGH_RISK": 0.3
+  },
+  "product_caps": {
+    "PAYDAY": 300000.0,
+    "PERSONAL": 6000000.0,
+    "MORTGAGE": 85000000.0
+  },
+  "regulatory_cap": 100000000.0
+}

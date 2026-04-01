@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="login-shell">
+  <div class="login-card">
+    <div class="login-header">
+      <p class="login-kicker">Staff Access Portal</p>
+      <h2>Sign in to {{ system_name }}</h2>
+      <p class="login-subtext">
+        Access the latest loan decisions, explainability factors, and risk insights for branch operations.
+      </p>
+    </div>
+
+    <form method="post" class="login-form">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" placeholder="loan_officer" required />
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" placeholder="********" required />
+
+      <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+    </form>
+  </div>
+</section>
+{% endblock %}
